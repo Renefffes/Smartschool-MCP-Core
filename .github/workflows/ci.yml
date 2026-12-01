@@ -100,4 +100,3 @@ jobs:
         run: |
           curl -fsSL https://raw.githubusercontent.com/MauroDruwel/quality-gate/main/scripts/audit_project.py -o audit_project.py
           python audit_project.py . --strict
-

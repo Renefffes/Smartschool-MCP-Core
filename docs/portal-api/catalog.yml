@@ -1761,4 +1761,3 @@ endpoints:
     notes: >
       HTML message view opened from the Notify flow. Query key msgID only; drop the id.
       List/detail data still go through POST /?module=Messages&file=dispatcher.
-
