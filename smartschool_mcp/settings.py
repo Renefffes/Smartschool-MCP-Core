@@ -11,9 +11,11 @@ from __future__ import annotations
 import os
 import re
 from datetime import date
+from typing import TYPE_CHECKING
 from urllib.parse import urlsplit
 
-from smartschool import AppCredentials
+if TYPE_CHECKING:
+    from smartschool import AppCredentials
 
 SCHOOL_SUFFIX = ".smartschool.be"
 
@@ -95,6 +97,8 @@ def env_credentials() -> AppCredentials:
     missing = [name for name, value in values.items() if not value.strip()]
     if missing:
         raise SettingsError(f"Missing Smartschool settings: {', '.join(missing)}")
+    from smartschool import AppCredentials
+
     return AppCredentials(
         username=values["SMARTSCHOOL_USERNAME"].strip(),
         password=values["SMARTSCHOOL_PASSWORD"],

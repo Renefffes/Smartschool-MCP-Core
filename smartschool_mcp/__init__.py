@@ -1,6 +1,3 @@
-"""
-Smartschool MCP Server
-Provides tools to interact with Smartschool API for courses, results and tasks.
-"""
+"""Smartschool MCP: a lean, dependency-light MCP core for Smartschool."""
 
-__version__ = "0.3.0"
+__version__ = "0.4.0"

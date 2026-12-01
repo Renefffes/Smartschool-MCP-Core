@@ -4,8 +4,8 @@ build-backend = "hatchling.build"
 
 [project]
 name = "smartschool-mcp"
-version = "0.3.0"
-description = "Access Smartschool courses, grades, assignments, messages, schedule, reports and more through the Model Context Protocol"
+version = "0.4.0"
+description = "Lean, fast Model Context Protocol core for Smartschool"
 readme = "README.md"
 authors = [{name = "Mauro Druwel", email = "mauro.druwel@gmail.com"}]
 license = {text = "MIT"}
@@ -24,8 +24,6 @@ classifiers = [
     "Topic :: Internet :: WWW/HTTP :: Dynamic Content",
 ]
 dependencies = [
-    "cachetools>=7.1.8",
-    "mcp[cli]>=2.1.1,<3",
     "smartschool>=0.13.0",
 ]
 
@@ -37,7 +35,6 @@ dev = [
     "black>=26.5.1",
     "ruff>=0.16.6",
     "mypy>=2.3.1",
-    "types-cachetools>=7.0.0.20260713",
 ]
 
 [project.urls]

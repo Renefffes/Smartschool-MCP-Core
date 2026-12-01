@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0]
+
+### Changed
+
+- Rewritten as a lean MCP core for small machines (0.1 vCPU, 512 MB): own JSON-RPC implementation, stdio and Streamable HTTP transports on the standard library, and lazy import of `smartschool`. Cold start at 0.1 vCPU drops from about 10.5 s to 0.3 s and memory from 85 MB to 11–17 MB
+- Dependencies: only `smartschool`; `mcp[cli]` and `cachetools` are no longer needed
+
+### Removed
+
+- All tools and the `ochtendbriefing` / `weekbriefing` prompts; the server is now the core to build tools on
+- Universal (OAuth 2.1) mode and its login form; use single-user HTTP mode with `MCP_API_KEY`
+
+
 ### Added
 
 - `docs/portal-api/`: an inventory of the Smartschool website's own calls (method, path, query and body keys; no values) with the `smartschool` class and MCP tool that cover each, a gap list for the library, and a playbook for extending it from a browser capture. `docs/portal-api/raw/` is gitignored

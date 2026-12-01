@@ -3,12 +3,12 @@
   "name": "io.github.MauroDruwel/smartschool-mcp",
   "title": "Smartschool MCP Server",
   "description": "Access Smartschool courses, grades, assignments, and messages through the Model Context Protocol",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "packages": [
     {
       "registryType": "pypi",
       "identifier": "smartschool-mcp",
-      "version": "0.3.0",
+      "version": "0.4.0",
       "transport": {
         "type": "stdio"
       }

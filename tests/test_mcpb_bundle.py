@@ -7,7 +7,6 @@ No network: the tests stage the bundle tree but do not run the
 from __future__ import annotations
 
 import json
-import re
 from pathlib import Path
 
 import pytest
@@ -26,11 +25,9 @@ def _project_version() -> str:
 
 
 def test_manifest_lists_every_server_tool() -> None:
-    source = (ROOT / "smartschool_mcp" / "server.py").read_text(encoding="utf-8")
-    tools = re.findall(r"@mcp\.tool\(\)\ndef (\w+)\(", source)
+    from smartschool_mcp.server import mcp
 
-    assert tools
-    assert [tool["name"] for tool in _manifest()["tools"]] == tools
+    assert [tool["name"] for tool in _manifest()["tools"]] == list(mcp.tools)
 
 
 def test_manifest_version_matches_the_project() -> None:

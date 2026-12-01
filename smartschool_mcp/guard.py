@@ -5,18 +5,15 @@ session, and this server builds a new session every ``SESSION_TTL_SECONDS``.
 With a wrong password that adds up to many failed logins, and Smartschool
 locks the account after a few of them.
 
-``GuardedSession`` (single-user / stdio mode) posts a password once. When
-Smartschool answers with the login page again, it writes an ``auth_failed``
-marker next to the session's cookie cache and refuses every later request
-until a person deletes that file.
+``GuardedSession`` posts a password once. When Smartschool answers with the
+login page again, it writes an ``auth_failed`` marker next to the session's
+cookie cache and refuses every later request until a person deletes that file.
 
-``MemoryGuardedSession`` (universal / OAuth mode) keeps the lockout in memory
-and lets it expire after ``MEMORY_LOCKOUT_SECONDS``. Its login form is public:
-a file marker would let anyone lock a user out for good by typing their
-username with a wrong password once.
-
-Both pin the credential POSTs to the school's own host over https, so a
+It pins the credential POSTs to the school's own host over https, so a
 redirect elsewhere never receives the password.
+
+This module imports the heavy ``smartschool`` library; it is only imported
+on the first request that needs a Smartschool session.
 """
 
 from __future__ import annotations
@@ -28,21 +25,13 @@ from typing import NoReturn
 from urllib.parse import urlparse
 
 import requests
-from cachetools import TTLCache
 from smartschool import Credentials, Smartschool, SmartSchoolAuthenticationError
-
-MEMORY_LOCKOUT_SECONDS = 15 * 60
 
 _logger = logging.getLogger(__name__)
 
 # One credential POST at a time in this process, so two tool calls racing on
 # an expired cookie cannot both send a password that turns out to be wrong.
 _LOGIN_LOCK = threading.Lock()
-
-_memory_lockouts: TTLCache[tuple[str, str], bool] = TTLCache(
-    maxsize=4096, ttl=MEMORY_LOCKOUT_SECONDS
-)
-_memory_lockouts_lock = threading.Lock()
 
 
 def _school_host(main_url: str) -> str:
@@ -61,24 +50,6 @@ def _path_has(url: str, *segments: str) -> bool:
 def auth_failed_path(session: Smartschool) -> Path:
     """The lockout marker of *session*, next to its cookie cache."""
     return session.cache_path / "auth_failed"
-
-
-def _memory_key(username: str, main_url: str) -> tuple[str, str]:
-    return username.strip().lower(), _school_host(main_url)
-
-
-def memory_lockout_active(username: str, main_url: str) -> bool:
-    """True while a rejected login for this user and school is remembered."""
-    with _memory_lockouts_lock:
-        return _memory_key(username, main_url) in _memory_lockouts
-
-
-def memory_lockout_message() -> str:
-    minutes = MEMORY_LOCKOUT_SECONDS // 60
-    return (
-        "Smartschool rejected the login; not retrying for "
-        f"{minutes} minutes, to avoid locking the account."
-    )
 
 
 class GuardedSession(Smartschool):
@@ -114,7 +85,7 @@ class GuardedSession(Smartschool):
                 self._block("account verification", str(posted.url))
         return posted
 
-    # -- lockout state: on disk here, in memory for MemoryGuardedSession -----
+    # -- lockout state, on disk -------------------------------------------------
 
     def _is_blocked(self) -> bool:
         return auth_failed_path(self).exists()
@@ -152,8 +123,8 @@ class GuardedSession(Smartschool):
 
     def _assert_credential_target(self, url: str) -> None:
         parsed = urlparse(url)
-        # After a switch to a child on another school (children.switch), the
-        # session points there; the password still belongs to the home school.
+        # A session may be pointed at another school (e.g. a linked child's);
+        # the password still belongs to the home school.
         home = self.__dict__.get("_home_host") or self._credentials().main_url
         expected = _school_host(str(home))
         actual = (parsed.hostname or "").lower()
@@ -162,19 +133,3 @@ class GuardedSession(Smartschool):
                 "Login stopped: credentials were not posted. "
                 f"Host {actual!r} is not {expected!r}."
             )
-
-
-class MemoryGuardedSession(GuardedSession):
-    """``GuardedSession`` for universal mode: the lockout expires on its own."""
-
-    def _is_blocked(self) -> bool:
-        creds = self._credentials()
-        return memory_lockout_active(creds.username, creds.main_url)
-
-    def _mark_blocked(self) -> None:
-        creds = self._credentials()
-        with _memory_lockouts_lock:
-            _memory_lockouts[_memory_key(creds.username, creds.main_url)] = True
-
-    def _blocked_message(self) -> str:
-        return memory_lockout_message()

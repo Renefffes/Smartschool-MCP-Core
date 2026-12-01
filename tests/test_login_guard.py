@@ -15,7 +15,6 @@ from urllib.parse import parse_qs, urlparse
 
 import pytest
 import requests
-from cachetools import TTLCache
 from requests.adapters import BaseAdapter
 from requests.models import PreparedRequest, Response
 from requests.structures import CaseInsensitiveDict
@@ -144,11 +143,6 @@ class FakeSmartschool(BaseAdapter):
 def _isolated_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     """Keep cookies and lockout markers out of the real ~/.cache."""
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
-    monkeypatch.setattr(
-        guard,
-        "_memory_lockouts",
-        TTLCache(maxsize=16, ttl=guard.MEMORY_LOCKOUT_SECONDS),
-    )
     yield
 
 
@@ -167,7 +161,7 @@ def _session(
 
 
 # ---------------------------------------------------------------------------
-# GuardedSession: single-user (stdio) mode, lockout kept on disk
+# GuardedSession: lockout kept on disk
 # ---------------------------------------------------------------------------
 
 
@@ -262,75 +256,6 @@ def test_password_is_not_posted_to_another_host() -> None:
 
 
 # ---------------------------------------------------------------------------
-# MemoryGuardedSession: universal (OAuth) mode, lockout in memory, expires
-# ---------------------------------------------------------------------------
-
-
-def test_memory_guard_blocks_without_writing_a_file() -> None:
-    fake = FakeSmartschool()
-    session = _session(guard.MemoryGuardedSession, fake, password="wrong")
-
-    with pytest.raises(SmartSchoolAuthenticationError, match="minutes"):
-        session.get("/")
-
-    assert fake.password_posts == 1
-    assert guard.memory_lockout_active("john", HOST)
-    assert not guard.auth_failed_path(session).exists()
-
-
-def test_memory_lockout_stops_the_next_login_for_that_user() -> None:
-    with pytest.raises(SmartSchoolAuthenticationError):
-        _session(guard.MemoryGuardedSession, FakeSmartschool(), password="wrong").get(
-            "/"
-        )
-
-    second = FakeSmartschool()
-    with pytest.raises(SmartSchoolAuthenticationError, match="minutes"):
-        _session(guard.MemoryGuardedSession, second, password="wrong").get("/")
-    assert second.requests == []
-
-
-def test_memory_lockout_ignores_username_case() -> None:
-    with pytest.raises(SmartSchoolAuthenticationError):
-        _session(guard.MemoryGuardedSession, FakeSmartschool(), password="wrong").get(
-            "/"
-        )
-
-    assert guard.memory_lockout_active("JOHN", HOST)
-
-
-def test_memory_lockout_leaves_other_users_alone() -> None:
-    with pytest.raises(SmartSchoolAuthenticationError):
-        _session(guard.MemoryGuardedSession, FakeSmartschool(), password="wrong").get(
-            "/"
-        )
-
-    fake = FakeSmartschool()
-    response = _session(guard.MemoryGuardedSession, fake, username="mary").get("/")
-
-    assert response.url == f"https://{HOST}/"
-    assert fake.password_posts == 1
-
-
-def test_memory_lockout_expires(monkeypatch: pytest.MonkeyPatch) -> None:
-    now = [0.0]
-    monkeypatch.setattr(
-        guard,
-        "_memory_lockouts",
-        TTLCache(maxsize=16, ttl=guard.MEMORY_LOCKOUT_SECONDS, timer=lambda: now[0]),
-    )
-    with pytest.raises(SmartSchoolAuthenticationError):
-        _session(guard.MemoryGuardedSession, FakeSmartschool(), password="wrong").get(
-            "/"
-        )
-    assert guard.memory_lockout_active("john", HOST)
-
-    now[0] += guard.MEMORY_LOCKOUT_SECONDS + 1
-
-    assert not guard.memory_lockout_active("john", HOST)
-
-
-# ---------------------------------------------------------------------------
 # Logging: say where Smartschool sent us, never who or with what
 # ---------------------------------------------------------------------------
 
@@ -373,7 +298,7 @@ def test_rejected_birthday_logs_the_verification_page(
 
 
 # ---------------------------------------------------------------------------
-# After switching to a child on another school, the password stays home
+# A session pointed at another school keeps the password at home
 # ---------------------------------------------------------------------------
 
 
@@ -382,7 +307,7 @@ def test_password_stays_on_the_home_school_after_a_child_switch() -> None:
     the other school: it belongs to the school this login is from."""
     fake = FakeSmartschool(login_host="school-b.smartschool.be")
     session = _session(guard.GuardedSession, fake)
-    # What children.switch does when the child is on another school.
+    # Point the session at another school, as a child switch would.
     session.__dict__["_home_host"] = HOST
     object.__setattr__(session.creds, "main_url", "school-b.smartschool.be")
     session.__dict__.pop("_url", None)

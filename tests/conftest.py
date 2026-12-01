@@ -1,25 +1,16 @@
-"""
-Shared pytest fixtures for the Smartschool MCP test suite.
-
-All unit tests run without real Smartschool credentials.
-The ``mock_session`` fixture patches the lazy ``_session()`` singleton so no
-network connections are made during the test run.
-"""
+"""Shared fixtures: no test touches the network or real credentials."""
 
 from __future__ import annotations
 
-from unittest.mock import MagicMock, patch
+from collections.abc import Iterator
 
 import pytest
 
+from smartschool_mcp import session
+
 
 @pytest.fixture(autouse=True)
-def mock_session() -> MagicMock:
-    """Replace the cached Smartschool session with a MagicMock.
-
-    Applied automatically to every test in this suite.  Tests that need to
-    configure specific return values can request this fixture explicitly.
-    """
-    mock = MagicMock()
-    with patch("smartschool_mcp.server._session", return_value=mock):
-        yield mock
+def _fresh_session_cache() -> Iterator[None]:
+    session.reset_session()
+    yield
+    session.reset_session()

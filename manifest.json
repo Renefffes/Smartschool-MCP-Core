@@ -35,8 +35,8 @@
       "theme": "dark"
     }
   ],
-  "version": "0.3.0",
-  "description": "Courses, grades, planner, tasks, messages and documents from Smartschool.",
+  "version": "0.4.0",
+  "description": "A lean, fast Smartschool MCP core.",
   "long_description": "Lets Claude read your Smartschool portal: the timetable and planner (tests, assignments, what to bring), results with the teacher's feedback, messages and their attachments, course documents and leerpaden, notes and absences from the pupil file.\n\nClaude only reads. Nothing is sent, answered or changed in Smartschool.\n\nSet up: fill in your school's Smartschool address, your username and password, and the birth date Smartschool asks for (on a parent account, your child's; or a 2FA secret). Your credentials stay on your computer; what Claude looks up appears in your conversation.",
   "author": {
     "name": "Mauro Druwel",
@@ -71,106 +71,8 @@
       }
     }
   },
-  "tools": [
-    {
-      "name": "get_courses",
-      "description": "Retrieve all available courses with their teachers."
-    },
-    {
-      "name": "get_results",
-      "description": "Retrieve student results/grades with detailed information."
-    },
-    {
-      "name": "get_future_tasks",
-      "description": "Retrieve upcoming assignments and tasks."
-    },
-    {
-      "name": "get_messages",
-      "description": "Retrieve messages from the specified mailbox with filtering options."
-    },
-    {
-      "name": "get_schedule",
-      "description": "Retrieve the lesson schedule for a given day."
-    },
-    {
-      "name": "get_periods",
-      "description": "Retrieve academic periods/terms for the current school year."
-    },
-    {
-      "name": "get_reports",
-      "description": "Retrieve available academic report cards."
-    },
-    {
-      "name": "get_planned_elements",
-      "description": "Retrieve what the Smartschool planner holds for the coming days."
-    },
-    {
-      "name": "get_planned_element_details",
-      "description": "Read one planner element in full: description, attachments and links."
-    },
-    {
-      "name": "download_planned_attachment",
-      "description": "Download an attachment of a planner element."
-    },
-    {
-      "name": "get_course_documents",
-      "description": "List the Documenten of a course, one folder at a time."
-    },
-    {
-      "name": "download_course_document",
-      "description": "Download a file from a course's Documenten."
-    },
-    {
-      "name": "get_learning_paths",
-      "description": "List the leerpaden of a course, with the folders they are kept in."
-    },
-    {
-      "name": "get_learning_path",
-      "description": "Show the content of a leerpad: its sections and steps."
-    },
-    {
-      "name": "get_student_support_links",
-      "description": "Retrieve student support links and resources."
-    },
-    {
-      "name": "get_student_notes",
-      "description": "Retrieve student file notes (\"dossierlijnen\") from the pupil-tracking system (Leerlingvolgsysteem / LVS), newest first."
-    },
-    {
-      "name": "get_student_absences",
-      "description": "Retrieve recorded absences from the pupil-tracking system (Leerlingvolgsysteem / LVS), newest first."
-    },
-    {
-      "name": "get_attachments",
-      "description": "List all attachments for a specific message."
-    },
-    {
-      "name": "download_attachment",
-      "description": "Download a specific attachment from a message."
-    },
-    {
-      "name": "get_homepage_blocks",
-      "description": "Retrieve the \"in de kijker\" blocks pinned to the Smartschool homepage."
-    },
-    {
-      "name": "download_homepage_image",
-      "description": "Download an image embedded in a homepage block."
-    }
-  ],
-  "prompts": [
-    {
-      "name": "ochtendbriefing",
-      "description": "Korte Nederlandse ochtendbriefing: vandaag, vanavond en de rest van de week",
-      "arguments": [],
-      "text": "Je maakt een korte Nederlandse ochtendbriefing (daily standup) voor de leerling van deze Smartschool-login, met de Smartschool-tools. Alleen lezen: stuur, beantwoord of verwijder niets in Smartschool. Log nooit zelf in op Smartschool en open geen Smartschool-link in een browser; werkt iets niet, meld dat dan kort. Stel geen vragen; maak redelijke keuzes. Verzin niets; markeer afgeleide info met (vermoedelijk). Neem nooit wachtwoorden uit berichten over.\n\nData ophalen:\n1. get_schedule(date_offset=0) — vandaag.\n2. get_planned_elements(days_ahead=7, include_details=True) — hoofdbron voor toetsen (is_exam), taken, vrije dagen en activiteiten, met de leerstof (description) en de bijlagen van elk element.\n3. Bijlagen van toetsen binnen 3 dagen: download ze met download_planned_attachment en vat ze samen in 1 of 2 zinnen. Bij andere bijlagen noem je enkel de bestandsnaam.\n4. get_future_tasks als aanvulling (mag leeg zijn).\n5. get_messages(include_body=True) met een bescheiden limit — focus op de laatste ~3 dagen of ongelezen.\n6. get_results(limit=8, include_details=False): een resultaat met published_date van vandaag of gisteren is nieuw. Neem de feedback van de leerkracht kort mee. Bij een fout één zin in Varia.\n7. get_reports: geeft alleen titel en datum, nooit de inhoud. Een nieuw rapport meld je in Varia, zonder inhoud.\n8. get_homepage_blocks alleen op maandag.\n\nGeen schooldag en niets urgents? Maak dan geen briefing.\n\nOpmaak (Nederlands, geen nummering, max. ongeveer één telefoonscherm):\n- Bovenaan: datum + de allerbelangrijkste zaak van vanochtend.\n- Vandaag: meenemen, staking/vrije dag, toets vandaag, acties die vandaag geld of materiaal vragen.\n- Vanavond te doen: studeren/taken met deadline morgen of overmorgen; toetsen als **Toets [vak] – [naam/onderwerp]**, met de leerstof letterlijk uit description. Pas als description én bijlagen leeg zijn: nagaan waar de leerstof staat.\n- Rest van de week: stakingen/vrije dagen in vet, toetsen met datum en de leerstof in een halve zin, meenemen, oudercontact.\n- Varia: mededelingen, betalingen, strooibriefjes; nieuwe punten (met korte feedback) en een nieuw rapport.\n\nEen onderdeel zonder inhoud laat je volledig weg: geen kop en geen regel als \"geen taken\" of \"niets gepland\".\n\nGeen lesuren of lokalen tenzij nodig. Lever alleen in de chat."
-    },
-    {
-      "name": "weekbriefing",
-      "description": "Korte Nederlandse weekbriefing voor de komende schoolweek",
-      "arguments": [],
-      "text": "Je maakt een korte Nederlandse weekbriefing voor de leerling van deze Smartschool-login, met de Smartschool-tools. Alleen lezen: stuur, beantwoord of verwijder niets in Smartschool. Log nooit zelf in op Smartschool en open geen Smartschool-link in een browser; werkt iets niet, meld dat dan kort. Stel geen vragen; maak redelijke keuzes. Verzin niets; markeer afgeleide info met (vermoedelijk). Neem nooit wachtwoorden uit berichten over.\n\nData ophalen:\n1. get_planned_elements(days_ahead=7, include_details=True) — hoofdbron, met de leerstof (description) en de bijlagen van elk element. Download bijlagen niet; noem enkel de bestandsnaam.\n2. get_schedule(date_offset=0) en get_schedule(date_offset=1) als context.\n3. get_future_tasks als aanvulling.\n4. get_messages(include_body=True) — berichten die deze week actie vragen.\n5. get_results(limit=8, include_details=False): resultaten met een published_date van de voorbije 7 dagen, met de feedback van de leerkracht kort erbij.\n6. get_reports: geeft alleen titel en datum, nooit de inhoud. Meld enkel een nieuw rapport.\n7. get_homepage_blocks als relevant.\n\nDoel: overzicht van de komende schoolweek, geen ochtend-standup.\n\nOpmaak (Nederlands, geen nummering):\n- Bovenaan: weekbereik + één zin met het zwaartepunt.\n- Deze week: toetsen en deadlines per dag (vak + naam/onderwerp + datum + leerstof letterlijk uit description), chronologisch. Pas als description én bijlagen leeg zijn: nagaan waar de leerstof staat.\n- Meebrengen & acties: kledij, materiaal, geld, strooibriefjes, inschrijvingen, oudercontact — met de dag.\n- Aandacht / berichten: schoolberichten die deze week nog spelen.\n- Punten: alleen nieuwe of opvallende resultaten, met korte feedback, en een nieuw rapport zonder inhoud.\n\nEen onderdeel zonder inhoud laat je volledig weg: geen kop en geen regel als \"geen taken\" of \"niets gepland\".\n\nVet voor stakingen, vrije dagen en toetsen. Geen complete lesurenlijst. Lever alleen in de chat."
-    }
-  ],
+  "tools": [],
+  "prompts": [],
   "user_config": {
     "school": {
       "type": "string",

@@ -1,62 +1,52 @@
-# Smartschool MCP Server
+# Smartschool MCP
 
 <!-- mcp-name: io.github.MauroDruwel/smartschool-mcp -->
 
-[![CI](https://github.com/MauroDruwel/Smartschool-MCP/actions/workflows/ci.yml/badge.svg)](https://github.com/MauroDruwel/Smartschool-MCP/actions/workflows/ci.yml)
-[![Mauro Quality Gate](https://img.shields.io/badge/Mauro%20Quality%20Gate-Passed-2ea44f?style=flat&logo=github)](https://github.com/MauroDruwel/quality-gate)
-[![codecov](https://codecov.io/gh/MauroDruwel/Smartschool-MCP/branch/main/graph/badge.svg)](https://codecov.io/gh/MauroDruwel/Smartschool-MCP)
-[![PyPI version](https://img.shields.io/pypi/v/smartschool-mcp)](https://pypi.org/project/smartschool-mcp/)
-[![License: MIT](https://img.shields.io/github/license/MauroDruwel/Smartschool-MCP)](LICENSE)
-[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue)](https://www.python.org/downloads/)
+A lean, very fast [Model Context Protocol](https://modelcontextprotocol.io) core for Smartschool, built to run on tiny machines (0.1 vCPU, 512 MB RAM).
 
-Connect Claude (and other MCP clients) to your Smartschool account — ask about grades, assignments, messages, and your schedule in plain language.
+The server ships **no tools**: it is the core you build tools on. It provides the MCP protocol (stdio and Streamable HTTP), a lazily created, TTL-cached and login-guarded Smartschool session, and a tool registry.
 
-## Voor ouders en leerlingen
+## Why it is fast
 
-Met deze MCP-server kan je AI-assistent (zoals Claude) meekijken in Smartschool. Je stelt je vragen in gewone taal, bijvoorbeeld "Wat moet ik morgen meebrengen?", "Welke toetsen komen er deze week?" of "Wat waren de laatste punten?".
+- **No heavy dependencies.** The MCP protocol is implemented in about 250 lines of standard-library Python: no pydantic, anyio, starlette or uvicorn. The only runtime dependency is `smartschool`.
+- **Lazy loading.** The `smartschool` library is imported, and the login happens, only when a tool first asks for a session. Startup imports about 6 ms of modules.
+- **Prebuilt hot path.** `initialize`, `ping` and `tools/list` are answered from objects built once.
+- **Small HTTP server.** Plain sockets, one thread per keep-alive connection, `TCP_NODELAY`, compact JSON.
+- **Non-blocking stdio.** Tool calls run in a small thread pool, so a slow Smartschool request never delays a `ping`.
 
-- **Ouders** volgen hun kinderen op: planning en toetsen, wat er mee moet, nieuwe punten met de opmerking van de leerkracht, berichten van school en afwezigheden. Met meerdere kinderen wissel je met één vraag.
-- **Leerlingen** volgen hun eigen schoolwerk op: planning en taken, de leerstof voor een toets, hun punten met feedback, en de cursussen en leerpaden van hun vakken.
+Measured in Docker with `--cpus=0.1 --memory=512m` (Python 3.12):
 
-De server leest alleen; er wordt niets verstuurd of gewijzigd in Smartschool. Je inloggegevens blijven op je eigen computer.
-
-**Het eenvoudigst: Claude Desktop, met één klik.** Download `smartschool-mcp-<versie>.mcpb` bij de laatste [release](https://github.com/MauroDruwel/Smartschool-MCP/releases), open het bestand en vul je schooladres (bv. `mijnschool.smartschool.be`), gebruikersnaam, wachtwoord en geboortedatum in (dd-mm-jjjj; bij een ouderaccount die van je kind). Andere manieren staan hieronder.
-
-## Ways to use it
-
-| | For | How |
+| | v0.3.0 | v0.4.0 |
 |---|---|---|
-| **Claude Desktop extension** (easiest) | Claude Desktop on macOS or Windows | Download `smartschool-mcp-<version>.mcpb` from the latest [release](https://github.com/MauroDruwel/Smartschool-MCP/releases), open it and fill in school, username, password and birth date. No terminal needed. |
-| **PyPI package** | Any MCP client over stdio: Claude Desktop, Claude Code, Cursor, … | `uvx smartschool-mcp` with the four `SMARTSCHOOL_*` settings, see [Quick start](#quick-start--claude-desktop). |
-| **Remote server** | claude.ai and other clients that connect over HTTP | Host it yourself with `--transport streamable-http`, see [Remote / claude.ai](#remote--claudeai). |
+| stdio cold start to `initialize` reply | 10.5 s | 0.2–0.3 s |
+| HTTP cold start | 11.3 s | 0.5 s |
+| HTTP `tools/list` p50 / p95 | 2.0 / 98 ms | 0.1 / 0.9 ms |
+| HTTP throughput (one keep-alive client) | 34 req/s | 407 req/s |
+| Peak RSS (stdio / HTTP) | 85 / 85 MB | 11 / 17 MB |
 
-## Tools
+## Adding a tool
 
-| Tool | What it does |
-|------|-------------|
-| `get_courses` | List enrolled courses with teacher info |
-| `get_results` | Grades with optional filtering, pagination, and statistics |
-| `get_future_tasks` | Upcoming assignments organised by date (agenda, or planner when the agenda is empty) |
-| `get_messages` | Inbox/sent/trash with search, sender filter, and body retrieval |
-| `get_schedule` | Day schedule by offset (0 = today, 1 = tomorrow, …), from the agenda or the planner |
-| `get_periods` | Academic terms for the current school year |
-| `get_reports` | Available report cards |
-| `get_planned_elements` | Planner items for the next N days: assignments, to-dos, events, days off, and the lessons that are an exam or a test (`is_exam`). Each item says whether it has more to show (`has_attachments`, `has_links`, `has_description`), in the same single request; `types` filter, `include_details` for the descriptions, attachments and links themselves |
-| `get_planned_element_details` | One planner item in full: description, attachments, links (weblinks, documents, Bookwidget titles) |
-| `download_planned_attachment` | Download an attachment of a planner item |
-| `get_course_documents` | Browse a course's Documenten folder by folder (or list the courses) |
-| `download_course_document` | Download a file from a course's Documenten |
-| `get_learning_paths` | List a course's leerpaden |
-| `get_learning_path` | Sections and steps of a leerpad, with the pupil's progress and the address of web links and Bookwidgets |
-| `get_student_support_links` | School support resources and links |
-| `get_student_notes` | Student file notes (Leerlingvolgsysteem), without confidential notes; details on request (`text`, `fields`, `date`, `choice`, `attachments` as name + mime) |
-| `get_student_absences` | Absences recorded in the Leerlingvolgsysteem (date, code, description, part of day) |
-| `get_attachments` | List attachments for a specific message |
-| `download_attachment` | Download a specific attachment by message and file ID |
-| `get_homepage_blocks` | "In de kijker" blocks pinned to the homepage (e.g. monthly menu, calendar) |
-| `download_homepage_image` | Download an image embedded in a homepage block |
+```python
+from smartschool_mcp.server import ToolError, mcp, session
 
-## Quick start — Claude Desktop
+
+@mcp.tool(
+    description="List enrolled courses.",
+    input_schema={"type": "object", "properties": {}},
+    annotations={"readOnlyHint": True},
+)
+def get_courses() -> dict:
+    from smartschool import Courses  # import heavy modules inside the tool
+
+    return {"courses": [course.name for course in Courses(session())]}
+```
+
+- Return a `dict` (sent as text plus `structuredContent`), a list or a string.
+- Raise `ToolError("...")` for a clean error result; any other exception is caught and reported as `isError`.
+- Without `input_schema`, the schema is built from the signature (`int`, `str`, `bool`, `float`, `list`, `dict`, optional `| None`).
+- Register tools in a module imported by `smartschool_mcp/server.py` (or in it).
+
+## Quick start: Claude Desktop
 
 With the extension (see above), Claude Desktop needs [uv](https://docs.astral.sh/uv/) on your computer to run it. Or install it from PyPI:
 
@@ -91,94 +81,47 @@ Config file locations: `%APPDATA%\Claude\claude_desktop_config.json` (Windows) �
 
 ## Remote / claude.ai
 
-The server supports **Streamable HTTP** transport for use as a remote integration on claude.ai.
-
-### Comparing modes
-
-| Mode | Best for | Setup | Credentials | Auth method |
-|------|----------|-------|-------------|-------------|
-| **Single-user** | Personal use or one household | Simple, local | In env vars | Optional static Bearer token |
-| **Universal** | Hosting for multiple users | Requires public URL + HTTPS | Via login form | OAuth 2.1 with login form |
-
-### Single-user mode
-
-One server instance, your credentials in environment variables:
+## Remote (Streamable HTTP)
 
 ```bash
-export SMARTSCHOOL_USERNAME="..."
-export SMARTSCHOOL_PASSWORD="..."
-export SMARTSCHOOL_MAIN_URL="school.smartschool.be"
-export SMARTSCHOOL_MFA="YYYY-MM-DD"
-export MCP_API_KEY="a-long-random-secret"   # optional but recommended
+export SMARTSCHOOL_USERNAME="..." SMARTSCHOOL_PASSWORD="..."
+export SMARTSCHOOL_MAIN_URL="school.smartschool.be" SMARTSCHOOL_MFA="YYYY-MM-DD"
+export MCP_API_KEY="a-long-random-secret"   # recommended
 
 smartschool-mcp --transport streamable-http --host 0.0.0.0 --port 8000
 ```
 
-Add to claude.ai → Settings → Integrations:
-- **URL:** `https://your-domain.example.com/mcp`
-- **Authorization header:** `Bearer <your MCP_API_KEY>` (if set)
-
-### Universal mode — OAuth 2.1 login flow
-
-One hosted server instance serves **any** Smartschool user via OAuth 2.1. Users authenticate through a browser-based login form during the authorization flow.
-
-```bash
-export MCP_ISSUER_URL="https://your-domain.example.com"  # public server URL
-
-smartschool-mcp --transport streamable-http --universal \
-  --issuer-url "$MCP_ISSUER_URL" \
-  --host 0.0.0.0 --port 8000
-```
-
-In claude.ai → Settings → Integrations → Add custom integration:
-- **URL:** `https://your-domain.example.com/mcp`
-
-**How it works:**
-
-1. Claude.ai discovers OAuth endpoints at `https://your-domain.example.com/.well-known/oauth-authorization-server`
-2. Claude.ai registers a client dynamically via `/register`
-3. Claude.ai directs the user to `/authorize?...` (OAuth authorization endpoint)
-4. User is redirected to a login form at `/smartschool-login`
-5. User enters: **School URL**, **Username**, **Password**, and optional **MFA** (date of birth)
-6. On successful login, the server generates an authorization code
-7. Claude.ai exchanges the code for an access token (via `/token` with PKCE)
-8. Claude.ai uses the Bearer token on all subsequent `/mcp` requests
-
-> **Security:** Credentials are never stored in URLs or environment variables. They're collected via HTTPS form submission and validated against Smartschool. Only access tokens are sent with API requests.
-
-### Making the server publicly accessible
-
-**Required for universal mode.** Claude.ai requires HTTPS and must be able to reach your server to redirect users to the login form and receive authorization callbacks.
-
-Some options:
-
-| Option | Command |
-|--------|---------|
-| Cloudflare Tunnel | `cloudflared tunnel --url http://localhost:8000` |
-| ngrok | `ngrok http 8000` |
-| VPS | nginx / Caddy with a Let's Encrypt cert |
-
-After setting up the tunnel/proxy, your server will be reachable at `https://your-domain.example.com`. Use this as `MCP_ISSUER_URL`.
+The endpoint is `http://HOST:PORT/mcp` (stateless, JSON responses); `GET /health` answers `{"status":"ok"}` without auth. Put it behind HTTPS (Caddy, nginx, Cloudflare Tunnel) and add it to your client with the header `Authorization: Bearer <MCP_API_KEY>`.
 
 ## Environment variables
 
 | Variable | CLI flag | Default | Description |
 |----------|----------|---------|-------------|
 | `MCP_TRANSPORT` | `--transport` | `stdio` | `stdio` or `streamable-http` |
-| `MCP_HOST` | `--host` | `0.0.0.0` | Bind address (HTTP only) |
-| `MCP_PORT` | `--port` | `8000` | Port (HTTP only) |
-| `MCP_API_KEY` | — | — | Static Bearer token (single-user mode only) |
-| `MCP_UNIVERSAL` | `--universal` | off | Enable universal mode (set to `1`, `true`, or `yes`) |
-| `MCP_ISSUER_URL` | `--issuer-url` | — | **Required in universal mode.** Public URL of the server, e.g. `https://mcp.example.com` |
-| `SESSION_TTL_SECONDS` | — | `3600` | How long to cache Smartschool sessions (universal mode) |
-| `SMARTSCHOOL_USERNAME` | — | — | Your Smartschool username (single-user mode only) |
-| `SMARTSCHOOL_PASSWORD` | — | — | Your Smartschool password (single-user mode only) |
-| `SMARTSCHOOL_MAIN_URL` | — | — | School hostname, e.g. `school.smartschool.be` (single-user mode only) |
-| `SMARTSCHOOL_MFA` | — | — | Date of birth `YYYY-MM-DD` if required (single-user mode only) |
+| `MCP_HOST` | `--host` | `0.0.0.0` | Bind address (HTTP) |
+| `MCP_PORT` | `--port` | `8000` | Port (HTTP) |
+| `MCP_API_KEY` | | | Require `Authorization: Bearer <key>` (HTTP) |
+| `MCP_ALLOWED_HOSTS` | | | Comma-separated `Host` header allow-list (HTTP) |
+| `MCP_WORKERS` | | `4` | Tool-call threads (stdio) |
+| `SMARTSCHOOL_PREWARM` | | off | `1`: import `smartschool` and log in in the background at start |
+| `SESSION_TTL_SECONDS` | | `3600` | Rebuild the Smartschool session after this many seconds |
+| `SMARTSCHOOL_USERNAME` | | | Smartschool username |
+| `SMARTSCHOOL_PASSWORD` | | | Smartschool password |
+| `SMARTSCHOOL_MAIN_URL` | | | School address, e.g. `school.smartschool.be` |
+| `SMARTSCHOOL_MFA` | | | Birth date (`dd-mm-yyyy` or `YYYY-MM-DD`) or a TOTP secret |
 
-## Contributing
+## Login safety
 
-PRs are welcome. Run `uv sync --extra dev` to install dev dependencies, then `uv run pytest` / `uv run ruff check .` / `uv run mypy smartschool_mcp/` before submitting.
+Settings are checked before the first login, so a typo never costs a login attempt. A password Smartschool rejects is posted only once: an `auth_failed` marker next to the session cache blocks further attempts until you delete it, because Smartschool locks an account after a few failed logins. Credentials are only ever posted to the school's own host over HTTPS.
+
+## Development
+
+```bash
+uv sync --extra dev
+uv run pytest
+uv run ruff check . && uv run ruff format --check .
+uv run mypy smartschool_mcp/
+```
 
 ## Disclaimer
 

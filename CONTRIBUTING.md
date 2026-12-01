@@ -84,16 +84,17 @@ uv run smartschool-mcp --transport streamable-http --port 8000
 
 ```
 smartschool_mcp/
-├── __init__.py      # Package version
-├── __main__.py      # CLI entry point (stdio & streamable-http transports)
-├── auth.py          # OAuth 2.1 provider (universal mode)
-└── server.py        # MCPServer + all tool definitions
+├── __init__.py          # Package version
+├── __main__.py          # CLI entry point and transport selection
+├── core.py              # JSON-RPC dispatch + tool registry
+├── stdio_transport.py   # stdio transport
+├── http_transport.py    # Streamable HTTP transport (raw sockets)
+├── session.py           # Lazy, TTL-cached, liveness-probed session
+├── guard.py             # Login lockout guard (imports smartschool)
+├── settings.py          # SMARTSCHOOL_* validation
+└── server.py            # `mcp` instance and `session` helper
 
-tests/
-├── conftest.py      # Shared fixtures (mock_session)
-├── test_helpers.py  # Unit tests for pure helper functions
-├── test_tools.py    # Tests for tool registration + error handling
-└── test_middleware.py  # Tests for BearerAuthMiddleware
+tests/                   # test_core, test_stdio, test_http, test_session, ...
 
 .github/
 ├── workflows/
@@ -112,46 +113,28 @@ tests/
 1. Find the corresponding class in the
    [smartschool library](https://github.com/svaningelgem/smartschool).
    [`docs/portal-api/`](docs/portal-api/README.md) maps the website's calls to
-   library classes and existing tools.
-2. Add the import to `server.py`.
-3. Decorate with `@mcp.tool()` and call `_session()` inside the function body.
-4. Wrap the entire body in `try / except Exception as e` and return
-   `{"error": f"Failed to ...: {e}"}` (or `[{"error": ...}]` for list returns).
-5. Use built-in generics (`list[dict[str, Any]]`, `str | None`) — not
-   `typing.List` / `typing.Optional`.
-6. Add tests in `tests/test_tools.py`.
-7. Update `CHANGELOG.md` and the `README.md` features section.
-8. Add the tool to `tools` in `manifest.json` (the Claude Desktop extension);
-   `tests/test_mcpb_bundle.py` fails until it is listed there.
+   library classes.
+2. Register it with `@mcp.tool(description=..., input_schema=...)` and call
+   `session()` inside the body (see `README.md`).
+3. Import `smartschool` classes **inside** the function body, so startup stays
+   free of heavy imports (`tests/test_session.py` checks this).
+4. Raise `ToolError` for a clean error; other exceptions are reported as
+   `isError` results automatically.
+5. Add tests, update `CHANGELOG.md` and `README.md`, and list the tool under
+   `tools` in `manifest.json` (`tests/test_mcpb_bundle.py` checks this).
 
-### Changing the HTTP transport
+### Changing the transports
 
-All HTTP logic lives in `_run_http()` inside `__main__.py`. Keep uvicorn and
-starlette imports **inside** `_run_http` so that the stdio startup path stays
-lightweight.
-
----
-
-## Tests
-
-```bash
-# Run all unit tests (no credentials needed)
-uv run pytest
-
-# Run with coverage
-uv run pytest --cov=smartschool_mcp --cov-report=term-missing
-
-# Run only integration tests (requires real credentials in env)
-uv run pytest -m integration
-```
+`stdio_transport.py` and `http_transport.py` use only the standard library.
+Keep it that way: every import costs startup time on a 0.1 vCPU machine.
 
 ### Writing tests
 
-- All tests run without real credentials — use the `mock_session` fixture
-  from `conftest.py`.
+- All tests run without real credentials: patch `smartschool_mcp.server.session`
+  (or `smartschool_mcp.session._new_session`) with a `MagicMock`.
 - Mark any test that needs real credentials with `@pytest.mark.integration`.
-- Test **error paths** too: patch the relevant smartschool class to raise an
-  exception and assert the returned `{"error": "..."}` dict.
+- Test **error paths** too: make the smartschool class raise and assert the
+  tool result has `isError: true`.
 
 ---
 
