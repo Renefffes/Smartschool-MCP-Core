@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `download_course` tool: finds a course by name, abbreviation or id, downloads all (or matching) Documenten files in parallel and returns them inline as embedded resources, without storing anything on the server
+- `lxml` dependency for faster HTML parsing
+
 ## [0.4.0]
 
 ### Changed

@@ -4,11 +4,23 @@
 
 A lean, very fast [Model Context Protocol](https://modelcontextprotocol.io) core for Smartschool, built to run on tiny machines (0.1 vCPU, 512 MB RAM).
 
-The server ships **no tools**: it is the core you build tools on. It provides the MCP protocol (stdio and Streamable HTTP), a lazily created, TTL-cached and login-guarded Smartschool session, and a tool registry.
+It has one tool, `download_course`, on top of a small core: the MCP protocol (stdio and Streamable HTTP), a lazily created, TTL-cached and login-guarded Smartschool session, and a tool registry.
+
+## `download_course`
+
+Ask your agent something like *"download de volledige cursus van nrt"*. In one call the tool:
+
+1. finds the course by name, part of the name, abbreviation (`nrt`), id, or a close typo;
+2. lists all Documenten folders in parallel and starts each download as soon as its folder is listed (`MCP_DOWNLOAD_WORKERS` connections, default 8);
+3. returns the files inside the tool result: a JSON summary (paths, sizes, web links), then each file as an MCP embedded resource (images as `image`, text as `text`, everything else base64 `blob`).
+
+Nothing is written to the server's disk; the files end up in the agent's context. Arguments: `course` (required), `document` (only files whose folder or name contains these words, e.g. `"hoofdstuk 3"`), `max_mb` (default 40, max 60, so the reply fits in 512 MB RAM).
+
+Set `SMARTSCHOOL_PREWARM=1` so the library import and login happen at startup instead of during the first call.
 
 ## Why it is fast
 
-- **No heavy dependencies.** The MCP protocol is implemented in about 250 lines of standard-library Python: no pydantic, anyio, starlette or uvicorn. The only runtime dependency is `smartschool`.
+- **No heavy dependencies.** The MCP protocol is implemented in about 250 lines of standard-library Python: no pydantic, anyio, starlette or uvicorn. Runtime dependencies are `smartschool` and `lxml` (fast HTML parsing).
 - **Lazy loading.** The `smartschool` library is imported, and the login happens, only when a tool first asks for a session. Startup imports about 6 ms of modules.
 - **Prebuilt hot path.** `initialize`, `ping` and `tools/list` are answered from objects built once.
 - **Small HTTP server.** Plain sockets, one thread per keep-alive connection, `TCP_NODELAY`, compact JSON.
@@ -103,6 +115,7 @@ The endpoint is `http://HOST:PORT/mcp` (stateless, JSON responses); `GET /health
 | `MCP_API_KEY` | | | Require `Authorization: Bearer <key>` (HTTP) |
 | `MCP_ALLOWED_HOSTS` | | | Comma-separated `Host` header allow-list (HTTP) |
 | `MCP_WORKERS` | | `4` | Tool-call threads (stdio) |
+| `MCP_DOWNLOAD_WORKERS` | | `8` | Parallel Smartschool connections for `download_course` |
 | `SMARTSCHOOL_PREWARM` | | off | `1`: import `smartschool` and log in in the background at start |
 | `SESSION_TTL_SECONDS` | | `3600` | Rebuild the Smartschool session after this many seconds |
 | `SMARTSCHOOL_USERNAME` | | | Smartschool username |

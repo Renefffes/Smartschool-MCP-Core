@@ -9,6 +9,7 @@ from __future__ import annotations
 import os
 import threading
 import time
+from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 from urllib.parse import urlparse
 
@@ -23,6 +24,7 @@ _PROBE_RESULT_ATTR = "_mcp_liveness_probe"
 
 _lock = threading.Lock()
 _cached: tuple[float, Any] | None = None
+_warmers: list[Callable[[], None]] = []
 
 
 class AuthenticationError(RuntimeError):
@@ -97,9 +99,19 @@ def reset_session() -> None:
         _cached = None
 
 
+def add_warmer(fn: Callable[[], None]) -> None:
+    """Run *fn* after the prewarm login (imports, caches a tool needs)."""
+    _warmers.append(fn)
+
+
 def prewarm() -> None:
     """Import the Smartschool library and log in ahead of the first tool call."""
     try:
         get_session()
     except Exception:
-        pass
+        return
+    for warmer in _warmers:
+        try:
+            warmer()
+        except Exception:
+            pass

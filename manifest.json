@@ -36,7 +36,7 @@
     }
   ],
   "version": "0.4.0",
-  "description": "A lean, fast Smartschool MCP core.",
+  "description": "A lean, fast Smartschool MCP: download a whole course into the conversation in one call.",
   "long_description": "Lets Claude read your Smartschool portal: the timetable and planner (tests, assignments, what to bring), results with the teacher's feedback, messages and their attachments, course documents and leerpaden, notes and absences from the pupil file.\n\nClaude only reads. Nothing is sent, answered or changed in Smartschool.\n\nSet up: fill in your school's Smartschool address, your username and password, and the birth date Smartschool asks for (on a parent account, your child's; or a 2FA secret). Your credentials stay on your computer; what Claude looks up appears in your conversation.",
   "author": {
     "name": "Mauro Druwel",
@@ -71,7 +71,12 @@
       }
     }
   },
-  "tools": [],
+  "tools": [
+    {
+      "name": "download_course",
+      "description": "Download all (or matching) documents of a course straight into the conversation; nothing is stored on the server."
+    }
+  ],
   "prompts": [],
   "user_config": {
     "school": {

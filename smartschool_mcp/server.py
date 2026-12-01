@@ -27,3 +27,5 @@ mcp = Server("Smartschool MCP", version=__version__)
 session = get_session
 
 __all__ = ["AuthenticationError", "ToolError", "mcp", "session"]
+
+from smartschool_mcp import course_download as _course_download  # noqa: E402, F401

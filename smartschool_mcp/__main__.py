@@ -9,7 +9,8 @@ Environment:
   MCP_API_KEY            require ``Authorization: Bearer <key>`` over HTTP
   MCP_ALLOWED_HOSTS      comma-separated Host header allow-list over HTTP
   MCP_WORKERS            stdio tool-call threads (default 4)
-  SMARTSCHOOL_PREWARM    1 = log in to Smartschool in the background at start
+  SMARTSCHOOL_PREWARM    0 = do not log in to Smartschool in the background
+                         at start (on by default when credentials are set)
   SESSION_TTL_SECONDS    rebuild the Smartschool session after this (3600)
 """
 
@@ -21,6 +22,16 @@ import sys
 
 def _env_flag(name: str) -> bool:
     return os.environ.get(name, "").strip().lower() in ("1", "true", "yes")
+
+
+def _should_prewarm() -> bool:
+    """Prewarm when asked to, or by default when credentials are configured."""
+    value = os.environ.get("SMARTSCHOOL_PREWARM", "").strip().lower()
+    if value in ("0", "false", "no"):
+        return False
+    return _env_flag("SMARTSCHOOL_PREWARM") or bool(
+        os.environ.get("SMARTSCHOOL_USERNAME")
+    )
 
 
 def _parse_args(argv: list[str]) -> dict[str, str]:
@@ -66,7 +77,7 @@ def main(argv: list[str] | None = None) -> None:
 
     from smartschool_mcp.server import mcp
 
-    if _env_flag("SMARTSCHOOL_PREWARM"):
+    if _should_prewarm():
         import threading
 
         from smartschool_mcp.session import prewarm

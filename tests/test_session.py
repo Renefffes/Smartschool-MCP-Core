@@ -120,4 +120,22 @@ def test_server_exposes_the_session_helper() -> None:
     from smartschool_mcp import server
 
     assert server.session is ss.get_session
-    assert server.mcp.tools == {}
+    assert list(server.mcp.tools) == ["download_course"]
+
+
+def test_prewarm_runs_the_warmers_after_login(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls: list[str] = []
+    monkeypatch.setattr(ss, "_warmers", [lambda: calls.append("warm")])
+    with patch.object(ss, "_new_session", return_value=_live_session()):
+        ss.prewarm()
+    assert calls == ["warm"]
+
+
+def test_prewarm_skips_the_warmers_when_login_fails(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls: list[str] = []
+    monkeypatch.setattr(ss, "_warmers", [lambda: calls.append("warm")])
+    with patch.object(ss, "_new_session", side_effect=RuntimeError("no")):
+        ss.prewarm()
+    assert calls == []

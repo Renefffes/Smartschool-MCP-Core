@@ -74,6 +74,25 @@ def test_prewarm_starts_in_the_background(monkeypatch: pytest.MonkeyPatch) -> No
     prewarm.assert_called_once_with()
 
 
+@pytest.mark.parametrize(
+    ("env", "expected"),
+    [
+        ({}, False),
+        ({"SMARTSCHOOL_USERNAME": "u"}, True),
+        ({"SMARTSCHOOL_USERNAME": "u", "SMARTSCHOOL_PREWARM": "0"}, False),
+        ({"SMARTSCHOOL_PREWARM": "1"}, True),
+    ],
+)
+def test_prewarm_is_on_by_default_with_credentials(
+    monkeypatch: pytest.MonkeyPatch, env: dict[str, str], expected: bool
+) -> None:
+    for name in ("SMARTSCHOOL_USERNAME", "SMARTSCHOOL_PREWARM"):
+        monkeypatch.delenv(name, raising=False)
+    for name, value in env.items():
+        monkeypatch.setenv(name, value)
+    assert entry._should_prewarm() is expected
+
+
 def test_process_end_to_end_over_stdio() -> None:
     lines = "\n".join(
         json.dumps(m)
@@ -98,4 +117,4 @@ def test_process_end_to_end_over_stdio() -> None:
     )
     replies = [json.loads(line) for line in out.stdout.splitlines()]
     assert replies[0]["result"]["serverInfo"]["name"] == "Smartschool MCP"
-    assert replies[1]["result"] == {"tools": []}
+    assert [t["name"] for t in replies[1]["result"]["tools"]] == ["download_course"]

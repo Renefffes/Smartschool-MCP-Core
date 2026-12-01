@@ -24,6 +24,7 @@ classifiers = [
     "Topic :: Internet :: WWW/HTTP :: Dynamic Content",
 ]
 dependencies = [
+    "lxml>=5.0",
     "smartschool>=0.13.0",
 ]
 
